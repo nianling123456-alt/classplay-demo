@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassPlay — Classroom Games From Your Own Questions</title>
+<style>
+:root { font: 112.5%/1.5 system-ui, sans-serif; color: #13253b; background: #edf3f8; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #10263d; color: white; }
+.bar, main { max-width: 64rem; margin: auto; padding: 1rem; }
+.bar, nav, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.bar { justify-content: space-between; }
+h1, h2, h3, p { margin: 0 0 .7rem; }
+h1 { font-size: clamp(1.3rem, 4vw, 2rem); margin: 0; }
+h2 { font-size: clamp(1.45rem, 5vw, 2.15rem); line-height: 1.2; }
+main { overflow-wrap: anywhere; }
+.panel { background: white; border: 1px solid #b9c9d9; border-radius: 1rem; padding: clamp(.85rem, 3vw, 2rem); }
+button, select, textarea, input { font: inherit; }
+button, select { min-height: 2.75rem; border: 2px solid #254b6e; border-radius: .55rem; padding: .4rem .75rem; }
+button { cursor: pointer; background: white; color: #10263d; }
+button.primary, button[aria-current="page"], button[aria-pressed="true"] { background: #104f7b; color: white; }
+button:disabled, select:disabled { cursor: default; }
+button:disabled:not(.card) { opacity: .65; }
+:focus-visible { outline: 3px solid #b35a00; outline-offset: 3px; }
+.grid { display: grid; gap: .6rem; margin: 1rem 0; }
+.choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.choices button { text-align: left; }
+.cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.card { min-height: 6rem; color: white; background: #143757; overflow-wrap: anywhere; }
+.card.revealed { background: #e1effb; color: #10263d; animation: flip .19s ease-out; }
+.card.matched { color: #124a2a; background: #d8f4e2; border-color: #247547; }
+@keyframes flip { from { transform: perspective(30rem) rotateY(85deg); } }
+@keyframes pass { from { transform: scale(.94); opacity: .55; } }
+.pass { animation: pass .35s ease-out; }
+@media (max-width: 42rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+progress { width: 100%; height: 1.25rem; accent-color: #104f7b; }
+select, textarea { width: 100%; color: inherit; background: white; }
+textarea { min-height: 15rem; padding: .6rem; }
+input { max-width: 100%; }
+summary, input[type="file"] { min-height: 2.75rem; padding: .4rem .75rem; }
+label { display: block; font-weight: 650; }
+pre { white-space: pre-wrap; }
+.feedback { margin: 1rem 0; font-weight: 700; }
+.feedback:empty, #fullscreen-status:empty { display: none; }
+.good { color: #144c2e; }
+.bad { color: #8b2619; }
+.tagline { font-size: clamp(1.05rem, 3vw, 1.3rem); font-weight: 650; }
+.modes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.mode-card { text-align: left; min-height: 7rem; display: flex; flex-direction: column; gap: .35rem; }
+.mode-card strong { font-size: 1.15rem; }
+.mode-card span { font-weight: 400; }
+.steps { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; padding: 0; list-style: none; }
+.steps li { flex: 1 1 12rem; background: #e1effb; border: 1px solid #b9c9d9; border-radius: .7rem; padding: .6rem .8rem; }
+.badge { display: inline-block; background: #104f7b; color: white; border-radius: 2rem; padding: .15rem .7rem; font-weight: 650; margin-bottom: .6rem; }
+.fineprint { color: #40536a; }
+</style>
+</head>
+<body>
+<header><div class="bar">
+<h1>ClassPlay</h1>
+<nav aria-label="Game navigation">
+<button id="home-tab" type="button">Home</button>
+<button id="quiz-tab" type="button">Stage Quiz</button>
+<button id="memory-tab" type="button">Memory Match</button>
+<button id="editor-tab" type="button">Teacher Editor</button>
+<button id="fullscreen" type="button" hidden>Fullscreen</button>
+</nav>
+</div></header>
+<main>
+<p id="fullscreen-status" role="status"></p>
+<section id="screen" class="panel" aria-labelledby="screen-title"></section>
+</main>
+<script id="question-data" type="application/json">
+[
+  {
+    "id": "Q1.1",
+    "prompt": "You are carrying heavy books and need someone to hold the door open. What is the most polite thing to say?",
+    "type": "multiple-choice",
+    "options": [
+      "Hold the door now.",
+      "Could you please hold the door for a moment?",
+      "You must open the door for me.",
+      "Why don't you hold this door?"
+    ],
+    "answer": 1
+  },
+  {
+    "id": "Q1.2",
+    "prompt": "\"I haven't seen you in months! Let's get coffee this weekend and ______.\"",
+    "type": "multiple-choice",
+    "options": [
+      "catch up",
+      "turn off",
+      "give away",
+      "put out"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "Q1.3",
+    "prompt": "\"Sorry, I can't join the video call at 4:00 PM. I ______ my dentist at that time.\"",
+    "type": "multiple-choice",
+    "options": [
+      "am seeing",
+      "saw",
+      "have seen",
+      "was seeing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "Q1.4",
+    "prompt": "Match each everyday question or comment (1–4) with the most natural response (A–D).",
+    "type": "matching",
+    "left": [
+      "\"How's your week going?\"",
+      "\"Would you mind turning down the music?\"",
+      "\"Thanks so much for helping me carry these boxes.\"",
+      "\"What are you up to this Sunday?\""
+    ],
+    "right": [
+      "\"Not at all. Sorry about that!\"",
+      "\"Nothing much, just relaxing at home.\"",
+      "\"Pretty busy, but I'm managing!\"",
+      "\"No problem—anytime!\""
+    ],
+    "answer": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "Q1.5",
+    "prompt": "Put the lines of this conversation in the correct order (1 to 4).",
+    "type": "ordering",
+    "items": [
+      "\"Sure! How about meeting at the park entrance at 10:00 AM?\"",
+      "\"Are you free this Saturday morning?\"",
+      "\"Sounds great. See you then!\"",
+      "\"Yes, I don't have any plans yet. Do you want to go for a walk?\""
+    ],
+    "answer": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "Q2.1",
+    "prompt": "Our history essay is due on Friday, so we need to finish writing it before the ______.",
+    "type": "multiple-choice",
+    "options": [
+      "textbook",
+      "deadline",
+      "hallway",
+      "break"
+    ],
+    "answer": 1
+  },
+  {
+    "id": "Q2.2",
+    "prompt": "\"You ______ bring your own laptop to the lab; the school provides computers for every student.\"",
+    "type": "multiple-choice",
+    "options": [
+      "mustn't",
+      "don't have to",
+      "shouldn't to",
+      "couldn't"
+    ],
+    "answer": 1
+  },
+  {
+    "id": "Q2.3",
+    "prompt": "\"______ Elena studied very hard for the math quiz, she still felt nervous before it started.\"",
+    "type": "multiple-choice",
+    "options": [
+      "Because",
+      "During",
+      "Although",
+      "So"
+    ],
+    "answer": 2
+  },
+  {
+    "id": "Q2.4",
+    "prompt": "Match each study phrase (1–4) with its correct meaning (A–D).",
+    "type": "matching",
+    "left": [
+      "Take notes",
+      "Hand in",
+      "Revise",
+      "Work in pairs"
+    ],
+    "right": [
+      "Give completed homework to the teacher",
+      "Complete an activity with one partner",
+      "Write down important points during a lesson",
+      "Review material again before a test"
+    ],
+    "answer": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "Q2.5",
+    "prompt": "Put the chunks in the correct order to ask a teacher a polite question.",
+    "type": "ordering",
+    "items": [
+      "explain",
+      "Could you",
+      "this grammar rule",
+      "one more time?"
+    ],
+    "answer": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "Q3.1",
+    "prompt": "Before you go through airport security, make sure you have your passport and your ______ ready.",
+    "type": "multiple-choice",
+    "options": [
+      "boarding pass",
+      "receipt",
+      "timetable",
+      "postcard"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "Q3.2",
+    "prompt": "\"Excuse me, could you tell me ______?\"",
+    "type": "multiple-choice",
+    "options": [
+      "where is the nearest subway station",
+      "where the nearest subway station is",
+      "is where the nearest subway station",
+      "the nearest subway station where is"
+    ],
+    "answer": 1
+  },
+  {
+    "id": "Q3.3",
+    "prompt": "\"You need to ______ the train at Central Station and transfer to the Green Line.\"",
+    "type": "multiple-choice",
+    "options": [
+      "get off",
+      "put on",
+      "look after",
+      "turn up"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "Q3.4",
+    "prompt": "Match each travel sign or term (1–4) with its meaning (A–D).",
+    "type": "matching",
+    "left": [
+      "Departures",
+      "Baggage Claim",
+      "One-Way Ticket",
+      "Delayed"
+    ],
+    "right": [
+      "A ticket for traveling to a place without returning",
+      "The area where passengers collect their suitcases",
+      "Arriving or leaving later than scheduled",
+      "The area where flights or trains leave"
+    ],
+    "answer": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "Q3.5",
+    "prompt": "Put these airport steps in the correct chronological order (1 to 4).",
+    "type": "ordering",
+    "items": [
+      "Go through the security check.",
+      "Board the plane at your departure gate.",
+      "Check in your luggage at the airline counter.",
+      "Find your seat and fasten your seatbelt."
+    ],
+    "answer": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "Q4.1",
+    "prompt": "\"Could I have ______ extra lemon juice on my salad, please?\"",
+    "type": "multiple-choice",
+    "options": [
+      "a few",
+      "many",
+      "a little",
+      "several"
+    ],
+    "answer": 2
+  },
+  {
+    "id": "Q4.2",
+    "prompt": "\"Be careful with the chili soup—it's quite ______, so take a small spoonful first.\"",
+    "type": "multiple-choice",
+    "options": [
+      "crunchy",
+      "spicy",
+      "frozen",
+      "stale"
+    ],
+    "answer": 1
+  },
+  {
+    "id": "Q4.3",
+    "prompt": "You are allergic to nuts and want to check before ordering a dessert. What should you ask the server?",
+    "type": "multiple-choice",
+    "options": [
+      "Does this cake contain any nuts?",
+      "How much nuts are making this cake?",
+      "Can you cook the nuts faster?",
+      "Why does this cake have a menu?"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "Q4.4",
+    "prompt": "Match each cooking verb (1–4) with its description (A–D).",
+    "type": "matching",
+    "left": [
+      "Bake",
+      "Boil",
+      "Chop",
+      "Steam"
+    ],
+    "right": [
+      "Cook food in very hot, bubbling water",
+      "Cook food gently using hot water vapor",
+      "Cook bread or cake inside an oven",
+      "Cut vegetables or fruit into small pieces"
+    ],
+    "answer": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "Q4.5",
+    "prompt": "Put the steps for making a fruit smoothie in the correct order (1 to 4).",
+    "type": "ordering",
+    "items": [
+      "Blend everything together until the mixture is smooth.",
+      "Wash the strawberries and peel the banana.",
+      "Pour the smoothie into a glass and serve cold.",
+      "Put the fruit, yogurt, and a little honey into the blender."
+    ],
+    "answer": [
+      1,
+      3,
+      0,
+      2
+    ]
+  }
+]
+</script>
+<script>
+'use strict';
+const letters = 'ABCD';
+const indices = [0, 1, 2, 3];
+const screen = document.getElementById('screen');
+let bank, bankError;
+let editorDraft = document.getElementById('question-data').textContent;
+try {
+  bank = validateBank(JSON.parse(editorDraft));
+  editorDraft = JSON.stringify(bank, null, 2);
+} catch (error) {
+  bankError = error.message;
+}
+let quiz, memory, memoryTimer;
+let memorySet = 0;
+
+function node(tag, value, parent) {
+  const element = document.createElement(tag);
+  if (value !== undefined) element.textContent = value;
+  if (parent) parent.append(element);
+  return element;
+}
+function button(label, action, parent, className = '') {
+  const element = node('button', label, parent);
+  element.type = 'button';
+  element.className = className;
+  element.addEventListener('click', action);
+  return element;
+}
+function titledPage(mode, title, focus = true) {
+  clearTimeout(memoryTimer);
+  screen.replaceChildren();
+  for (const name of ['home', 'quiz', 'memory', 'editor']) {
+    const tab = document.getElementById(name + '-tab');
+    if (name === mode) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  const heading = node('h2', title, screen);
+  heading.id = 'screen-title';
+  heading.tabIndex = -1;
+  if (focus) heading.focus();
+  return heading;
+}
+function liveFeedback(parent) {
+  const feedback = node('p', '', parent);
+  feedback.className = 'feedback';
+  feedback.setAttribute('role', 'status');
+  return feedback;
+}
+function shuffled(values) {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function showHome(focus = true) {
+  titledPage('home', 'Classroom games from your own questions — in one file.', focus);
+  const pitch = node('p', 'ClassPlay turns a teacher\u2019s own question list into a playable classroom game in about a minute. Students just open the file and play: no accounts, no Wi-Fi, no ads, no tracking.', screen);
+  pitch.className = 'tagline';
+  const badge = node('p', 'Preloaded demo pack: Everyday English Adventures \u00b7 ESL CEFR A2\u2013B1 \u00b7 20 questions \u00b7 4 themes', screen);
+  badge.className = 'badge';
+  const cards = node('div', undefined, screen);
+  cards.className = 'grid modes';
+  const quizCard = button('', () => startQuiz(), cards, 'mode-card primary');
+  node('strong', '\u25b6 Stage Quiz', quizCard);
+  node('span', 'All 20 questions in sequence: multiple choice, matching, and ordering. Score 75% or more to clear the stage.', quizCard);
+  const memoryCard = button('', () => startMemory(), cards, 'mode-card');
+  node('strong', 'Memory Match', memoryCard);
+  node('span', 'Flip cards to pair each phrase with its match \u2014 built from the same question bank.', memoryCard);
+  const editorCard = button('', () => showEditor(), cards, 'mode-card');
+  node('strong', 'Teacher Editor', editorCard);
+  node('span', 'Paste your own questions in plain text and turn them into a new game file. Try it \u2014 it takes a minute.', editorCard);
+  const steps = node('ol', undefined, screen);
+  steps.className = 'steps';
+  node('li', '1 \u00b7 Paste \u2014 drop in your own questions or a CSV.', steps);
+  node('li', '2 \u00b7 Play \u2014 students open one file on any device, even offline.', steps);
+  node('li', '3 \u00b7 Export \u2014 download a fresh standalone game file to share or keep on a USB stick.', steps);
+  node('p', 'Everyday Conversations \u00b7 School & Campus Life \u00b7 Travel & Getting Around \u00b7 Food & Dining \u2014 three question types (multiple choice, matching, ordering) across two game modes. Large type, high contrast, full keyboard support.', screen);
+  const fine = node('p', 'This demo is a single HTML file with zero external dependencies. It runs from a USB stick, a school intranet, or an email attachment.', screen);
+  fine.className = 'fineprint';
+}
+function startQuiz(focus = true) {
+  if (!bank) {
+    showBankError('quiz', 'Stage Quiz', focus);
+    return;
+  }
+  quiz = { index: 0, score: 0 };
+  renderQuestion(focus);
+}
+function showBankError(mode, title, focus) {
+  titledPage(mode, title, focus);
+  const message = node('p', `Unable to load the embedded question bank. ${bankError} Open Teacher Editor to repair or replace it.`, screen);
+  message.className = 'feedback bad';
+  message.setAttribute('role', 'alert');
+}
+function renderQuestion(focus = true) {
+  const question = bank[quiz.index];
+  titledPage('quiz', 'Stage Quiz', focus);
+  const meter = node('progress', undefined, screen);
+  meter.max = bank.length;
+  meter.value = quiz.index;
+  meter.setAttribute('aria-label', 'Questions answered');
+  const counter = node('p', '', screen);
+  const updateCounter = () => {
+    counter.textContent = `Question ${quiz.index + 1} of ${bank.length} · Score ${quiz.score} / ${bank.length}`;
+  };
+  updateCounter();
+  node('h3', question.prompt, screen);
+  const controls = node('div', undefined, screen);
+  const actions = node('div', undefined, screen);
+  actions.className = 'actions';
+  const feedback = liveFeedback(screen);
+  function grade(correct, solution) {
+    quiz.score += Number(correct);
+    meter.value = quiz.index + 1;
+    updateCounter();
+    for (const control of screen.querySelectorAll('button, select')) control.disabled = true;
+    feedback.classList.add(correct ? 'good' : 'bad');
+    feedback.textContent = correct ? 'Correct!' : 'Incorrect. Correct answer: ' + solution;
+    const last = quiz.index + 1 === bank.length;
+    button(last ? 'See results' : 'Next question', () => {
+      quiz.index++;
+      if (last) renderQuizResult();
+      else renderQuestion();
+    }, actions, 'primary').focus();
+  }
+  if (question.type === 'multiple-choice') {
+    controls.className = 'grid choices';
+    question.options.forEach((option, index) => {
+      button(`${letters[index]}. ${option}`, () => grade(
+        index === question.answer, question.options[question.answer]
+      ), controls);
+    });
+  } else if (question.type === 'matching') {
+    renderMatching(question, controls, actions, grade);
+  } else {
+    renderOrdering(question, controls, actions, grade);
+  }
+}
+function renderMatching(question, controls, actions, grade) {
+  controls.className = 'grid choices';
+  const rightOrder = shuffled(indices);
+  const selects = question.left.map(text => {
+    const label = node('label', text, controls);
+    const select = node('select', undefined, label);
+    node('option', 'Choose a match', select).value = '';
+    rightOrder.forEach(index => {
+      node('option', question.right[index], select).value = index;
+    });
+    select.addEventListener('change', update);
+    return select;
+  });
+  const check = button('Check matches', () => {
+    grade(selects.every((select, i) => select.value !== '' && Number(select.value) === question.answer[i]),
+      question.left.map((left, i) => left + ' → ' + question.right[question.answer[i]]).join(' · '));
+  }, actions, 'primary');
+  function update() {
+    const selected = selects.map(select => select.value);
+    selects.forEach(select => {
+      for (const option of select.options) {
+        option.disabled = option.value !== '' && option.value !== select.value && selected.includes(option.value);
+      }
+    });
+    check.disabled = selected.includes('');
+  }
+  update();
+}
+function renderOrdering(question, controls, actions, grade) {
+  node('p', 'Tap each item in order, then check your answer.', controls);
+  const pool = node('div', undefined, controls);
+  pool.className = 'grid choices';
+  const ordered = node('ol', undefined, controls);
+  ordered.setAttribute('aria-label', 'Your sequence');
+  const selectionStatus = liveFeedback(controls);
+  const sequence = [];
+  const undo = button('Undo last step', () => {
+    const index = sequence.pop();
+    ordered.children[sequence.length].remove();
+    const tile = tiles[initialOrder.indexOf(index)];
+    tile.disabled = false;
+    selectionStatus.textContent = 'Last item removed.';
+    update();
+    tile.focus();
+  }, actions);
+  const reset = button('Reset order', () => {
+    sequence.length = 0;
+    ordered.replaceChildren();
+    for (const item of tiles) item.disabled = false;
+    selectionStatus.textContent = 'Order reset.';
+    update();
+    tiles[0].focus();
+  }, actions);
+  const check = button('Check order', () => {
+    selectionStatus.textContent = '';
+    grade(sequence.length === question.answer.length &&
+      sequence.every((index, position) => index === question.answer[position]),
+      question.answer.map(index => question.items[index]).join(' → '));
+  }, actions, 'primary');
+  const initialOrder = shuffled(indices);
+  if (initialOrder.every((index, position) => index === question.answer[position])) initialOrder.reverse();
+  const tiles = initialOrder.map(index => button(question.items[index], event => {
+    sequence.push(index);
+    node('li', question.items[index], ordered);
+    event.currentTarget.disabled = true;
+    selectionStatus.textContent = `Added item ${sequence.length} of 4.`;
+    update();
+    (tiles.find(item => !item.disabled) || check).focus();
+  }, pool));
+  function update() {
+    undo.disabled = sequence.length === 0;
+    reset.disabled = sequence.length === 0;
+    check.disabled = sequence.length !== 4;
+  }
+  update();
+}
+function renderQuizResult() {
+  const passed = quiz.score * 4 >= bank.length * 3;
+  const percentage = Number((quiz.score * 100 / bank.length).toFixed(2));
+  const heading = titledPage('quiz', passed ? 'Stage cleared!' : 'Quiz complete');
+  if (passed) heading.classList.add('pass', 'good');
+  node('p', `Final score: ${quiz.score} / ${bank.length} (${percentage}%). Stage clear requires 75%.`, screen);
+  button('Restart quiz', () => startQuiz(), screen, 'primary');
+}
+function startMemory(focus = true) {
+  if (!bank) {
+    showBankError('memory', 'Memory Match', focus);
+    return;
+  }
+  titledPage('memory', 'Memory Match', focus);
+  const sets = bank.filter(question => question.type === 'matching');
+  if (!sets.length) {
+    node('p', 'This bank needs a matching question to play Memory Match.', screen);
+    return;
+  }
+  const label = node('label', 'Card set', screen);
+  const select = node('select', undefined, label);
+  sets.forEach((question, i) => {
+    node('option', question.id ? question.id + ' · ' + question.prompt : question.prompt, select).value = i;
+  });
+  select.value = memorySet;
+  select.addEventListener('change', () => {
+    memorySet = Number(select.value);
+    startMemory(false);
+    screen.querySelector('select').focus();
+  });
+  const question = sets[memorySet];
+  const deck = shuffled(question.left.flatMap((left, pair) => [
+    { pair, text: left }, { pair, text: question.right[question.answer[pair]] }
+  ]));
+  memory = { first: null, locked: false, pairs: 0, moves: 0 };
+  const count = node('p', 'Moves: 0 · Pairs: 0 / 4', screen);
+  const board = node('div', undefined, screen);
+  board.className = 'grid cards';
+  const feedback = liveFeedback(screen);
+  deck.forEach((card, i) => {
+    const hiddenLabel = `Card ${i + 1}`;
+    const tile = button(hiddenLabel, () => {
+      if (memory.locked || tile.disabled) return;
+      tile.textContent = card.text;
+      tile.classList.add('revealed');
+      tile.disabled = true;
+      if (memory.first === null) {
+        memory.first = { tile, pair: card.pair, hiddenLabel };
+        feedback.textContent = 'Revealed: ' + card.text;
+        (activeCards()[0] || restart).focus();
+        return;
+      }
+      const first = memory.first;
+      memory.first = null;
+      memory.moves++;
+      if (first.pair === card.pair) {
+        first.tile.classList.add('matched');
+        tile.classList.add('matched');
+        memory.pairs++;
+        feedback.textContent = 'Pair found.';
+      } else {
+        memory.locked = true;
+        feedback.textContent = `No match: ${first.tile.textContent} and ${card.text}.`;
+        memoryTimer = setTimeout(() => {
+          hide(first.tile, first.hiddenLabel);
+          hide(tile, hiddenLabel);
+          memory.locked = false;
+          if (document.activeElement === document.body) tile.focus();
+        }, 1100);
+      }
+      count.textContent = `Moves: ${memory.moves} · Pairs: ${memory.pairs} / 4`;
+      if (memory.pairs === 4) {
+        const heading = titledPage('memory', 'All pairs matched!');
+        heading.classList.add('pass', 'good');
+        node('p', `You found all four pairs in ${memory.moves} moves.`, screen);
+        screen.append(board);
+        const actions = node('div', undefined, screen);
+        actions.className = 'actions';
+        button('Play again', () => startMemory(), actions, 'primary');
+        button('Choose a card set', () => {
+          startMemory(false);
+          screen.querySelector('select').focus();
+        }, actions);
+      } else if (!memory.locked) {
+        activeCards()[0].focus();
+      }
+    }, board, 'card');
+  });
+  const restart = button('Restart memory game', () => startMemory(), screen);
+  function activeCards() {
+    return board.querySelectorAll('button:not(:disabled)');
+  }
+  function hide(tile, label) {
+    tile.textContent = label;
+    tile.classList.remove('revealed');
+    tile.disabled = false;
+  }
+}
+function validateBank(value) {
+  if (!Array.isArray(value) || value.length === 0) throw new Error('Use a nonempty array of questions.');
+  const nonblank = text => typeof text === 'string' && text.trim().length > 0;
+  const fourTexts = list => Array.isArray(list) && list.length === 4 &&
+    list.every(nonblank) && new Set(list.map(text => text.trim())).size === 4;
+  const permutation = list => Array.isArray(list) && list.length === 4 &&
+    indices.every(index => list.includes(index));
+  const ids = new Set();
+  return value.map((question, i) => {
+    const fail = message => { throw new Error(`Question ${i + 1}: ${message}`); };
+    if (!question || typeof question !== 'object' || !nonblank(question.prompt)) fail('add a prompt.');
+    const { id, type, prompt, options, left, right, items, answer } = question;
+    const base = { type, prompt };
+    if (id !== undefined) {
+      if (!nonblank(id) || ids.has(id.trim())) fail('use a unique nonblank id.');
+      ids.add(id.trim());
+      base.id = id;
+    }
+    if (type === 'multiple-choice') {
+      if (!fourTexts(options) || !indices.includes(answer)) {
+        fail('use four distinct options and an integer answer from 0 to 3.');
+      }
+      return { ...base, options, answer };
+    }
+    if (type === 'matching') {
+      if (!fourTexts(left) || !fourTexts(right) || !permutation(answer)) {
+        fail('use four distinct entries per side and a permutation of 0 to 3.');
+      }
+      return { ...base, left, right, answer };
+    }
+    if (type === 'ordering') {
+      if (!fourTexts(items) || !permutation(answer)) {
+        fail('use four distinct items and a permutation of 0 to 3.');
+      }
+      return { ...base, items, answer };
+    }
+    fail('unknown question type.');
+  });
+}
+function parseCSV(source) {
+  const text = source.replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [], field = '', state = 'start';
+  function finishField() {
+    row.push(field);
+    field = '';
+    state = 'start';
+  }
+  function finishRow() {
+    finishField();
+    if (row.length !== 1 || row[0].trim() !== '') rows.push(row);
+    row = [];
+  }
+  function invalid() {
+    throw new Error(`CSV record ${rows.length + 1}: invalid quoting.`);
+  }
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (state === 'quoted') {
+      if (char !== '"') field += char;
+      else if (text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else state = 'closed';
+    } else if (char === ',') {
+      finishField();
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') i++;
+      finishRow();
+    } else if (char === '"' && state === 'start') {
+      state = 'quoted';
+    } else if (char === '"' || state === 'closed') {
+      invalid();
+    } else {
+      field += char;
+      state = 'plain';
+    }
+  }
+  if (state === 'quoted') invalid();
+  finishRow();
+  const headers = 'type,prompt,optionA,optionB,optionC,optionD,answer'.split(',');
+  const header = rows.shift();
+  if (!header || header.length !== headers.length || headers.some((name, i) => name !== header[i].trim())) {
+    throw new Error('CSV header must be ' + headers.join(',') + '.');
+  }
+  return validateBank(rows.map((record, i) => {
+    if (record.length !== 7) throw new Error(`CSV record ${i + 2}: expected seven columns.`);
+    const [type, prompt, a, b, c, d, answer] = record;
+    if (type.trim() !== 'multiple-choice' || !/^[A-D]$/i.test(answer.trim())) {
+      throw new Error(`CSV record ${i + 2}: use multiple-choice and an answer letter A–D.`);
+    }
+    return { type: type.trim(), prompt, options: [a, b, c, d], answer: letters.indexOf(answer.trim().toUpperCase()) };
+  }));
+}
+function parseQuickPaste(source) {
+  const blocks = source.replace(/\r\n?/g, '\n').split(/\n\s*\n/);
+  const questions = [];
+  for (const raw of blocks) {
+    const lines = raw.split('\n').map(line => line.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    let prompt = '', correct = '';
+    const wrong = [];
+    for (const line of lines) {
+      if (line.startsWith('?')) prompt = line.slice(1).trim();
+      else if (line.startsWith('*')) correct = line.slice(1).trim();
+      else if (line.startsWith('-')) wrong.push(line.slice(1).trim());
+      else if (!prompt) prompt = line;
+      else wrong.push(line);
+    }
+    if (!prompt || !correct || wrong.length !== 3) {
+      throw new Error('Each pasted question needs one ? question line, one * correct answer, and three \u2212 wrong answers, with a blank line between questions.');
+    }
+    const options = shuffled([{ text: correct, ok: true }, ...wrong.map(text => ({ text, ok: false }))]);
+    questions.push({
+      type: 'multiple-choice', prompt,
+      options: options.map(option => option.text),
+      answer: options.findIndex(option => option.ok)
+    });
+  }
+  if (!questions.length) throw new Error('Nothing to convert yet \u2014 paste at least one question first.');
+  return validateBank(questions);
+}
+function showEditor() {
+  titledPage('editor', 'Teacher Editor');
+  const grid = node('div', undefined, screen);
+  grid.className = 'grid';
+  const quickLabel = node('label', 'Quick paste \u2014 plain-text questions (multiple choice)', grid);
+  const quick = node('textarea', undefined, quickLabel);
+  quick.spellcheck = false;
+  quick.placeholder = '? Which word means \u201cvery happy\u201d?\n* delighted\n- delayed\n- dangerous\n- distant\n\n? You ______ your homework before class, the teacher checks it.\n* hand in\n- hand out\n- hand over\n- hand back';
+  node('p', 'Format: one question per block. Start the question with ?, the correct answer with *, and each wrong answer with \u2212. Leave a blank line between questions. Correct answers are shuffled automatically.', grid);
+  const quickActions = node('div', undefined, grid);
+  quickActions.className = 'actions';
+  const quickFeedback = liveFeedback(grid);
+  button('Convert & load into game', () => {
+    try {
+      bank = parseQuickPaste(quick.value);
+      editorDraft = JSON.stringify(bank, null, 2);
+      input.value = editorDraft;
+      quickFeedback.className = 'feedback good';
+      quickFeedback.textContent = `Loaded ${bank.length} questions from your paste. Choose Stage Quiz or Memory Match above to play.`;
+    } catch (error) {
+      quickFeedback.className = 'feedback bad';
+      quickFeedback.textContent = error.message;
+    }
+  }, quickActions, 'primary');
+  const label = node('label', 'Question bank JSON (all three types)', grid);
+  const input = node('textarea', undefined, label);
+  input.value = editorDraft;
+  input.spellcheck = false;
+  input.addEventListener('input', () => { editorDraft = input.value; });
+  const details = node('details', undefined, grid);
+  node('summary', 'Sample JSON for all three types', details);
+  node('pre', JSON.stringify([
+    { type: 'multiple-choice', prompt: 'Which one is a fruit?', options: ['Apple', 'Rice', 'Bread', 'Cheese'], answer: 0 },
+    { type: 'matching', prompt: 'Match each number to its word.', left: ['1', '2', '3', '4'], right: ['two', 'one', 'four', 'three'], answer: [1, 0, 3, 2] },
+    { type: 'ordering', prompt: 'Put the words in order.', items: ['you', 'help', 'Could', 'me?'], answer: [2, 0, 1, 3] }
+  ], null, 2), details);
+  const fileLabel = node('label', 'Import a CSV or JSON file', grid);
+  const file = node('input', undefined, fileLabel);
+  file.type = 'file';
+  file.accept = '.csv,.json,text/csv,application/json';
+  node('p', 'CSV header: type,prompt,optionA,optionB,optionC,optionD,answer. Use multiple-choice for type and A–D for answer.', grid);
+  const actions = node('div', undefined, grid);
+  actions.className = 'actions';
+  const feedback = liveFeedback(grid);
+  function report(message, ok) {
+    feedback.className = 'feedback ' + (ok ? 'good' : 'bad');
+    feedback.textContent = message;
+  }
+  file.addEventListener('change', async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    try {
+      const source = await selected.text();
+      if (!file.isConnected || file.files[0] !== selected) return;
+      const imported = /\.json$/i.test(selected.name)
+        ? validateBank(JSON.parse(source.replace(/^\uFEFF/, '')))
+        : parseCSV(source);
+      editorDraft = input.value = JSON.stringify(imported, null, 2);
+      report(`Imported ${imported.length} questions into the editor. Select Load into Game to play.`, true);
+    } catch (error) {
+      if (file.isConnected && file.files[0] === selected) report(error.message, false);
+    } finally {
+      if (file.files[0] === selected) file.value = '';
+    }
+  });
+  function withValidBank(action) {
+    try {
+      action(validateBank(JSON.parse(input.value.replace(/^\uFEFF/, ''))));
+    } catch (error) {
+      report(error.message, false);
+    }
+  }
+  button('Validate JSON', () => withValidBank(value => report(`Valid bank: ${value.length} questions.`, true)), actions);
+  button('Load into Game', () => withValidBank(value => {
+    bank = value;
+    memorySet = 0;
+    report(`Loaded ${bank.length} questions. Choose a game mode to play.`, true);
+  }), actions, 'primary');
+  button('Export New File', () => withValidBank(value => {
+    exportGame(value);
+    report(`Download requested for a standalone game with ${value.length} questions.`, true);
+  }), actions);
+}
+function exportGame(value) {
+  const copy = document.documentElement.cloneNode(true);
+  copy.querySelector('#screen').replaceChildren();
+  copy.querySelector('#fullscreen-status').textContent = '';
+  copy.querySelector('#question-data').textContent = '\n' +
+    JSON.stringify(value, null, 2).replace(/</g, '\\u003c') + '\n';
+  const html = '<!doctype html>\n' + copy.outerHTML;
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  const link = node('a', undefined, document.body);
+  link.href = url;
+  link.download = 'classplay-game.html';
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+document.getElementById('home-tab').addEventListener('click', () => showHome());
+document.getElementById('quiz-tab').addEventListener('click', () => startQuiz());
+document.getElementById('memory-tab').addEventListener('click', () => startMemory());
+document.getElementById('editor-tab').addEventListener('click', showEditor);
+const fullscreen = document.getElementById('fullscreen');
+const fullscreenStatus = document.getElementById('fullscreen-status');
+fullscreen.hidden = !document.fullscreenEnabled || !document.documentElement.requestFullscreen;
+fullscreen.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    fullscreenStatus.textContent = '';
+  } catch {
+    fullscreenStatus.textContent = 'Fullscreen is unavailable in this browser or file viewer.';
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+});
+showHome(false);
+</script>
+</body>
+</html>
